@@ -1,0 +1,7 @@
+<!DOCTYPE html><script type="importmap">{"imports":{"three":"./node_modules/three/build/three.module.js"}}</script>
+<script type="module">
+import * as THREE from 'three';import {Tree} from './ez-tree.es.js';
+function b64(ta){const u=new Uint8Array(ta.buffer,ta.byteOffset,ta.byteLength);let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)}
+window.make=(preset,mod)=>{const t=new Tree();t.loadPreset(preset);mod&&(new Function('o',mod))(t.options);t.generate();const r={};
+for(const [k,m] of [['b',t.branchesMesh],['l',t.leavesMesh]]){const g=m.geometry;r[k]={n:g.index.count/3,p:b64(g.attributes.position.array),no:b64(g.attributes.normal.array),u:b64(g.attributes.uv.array),i:b64(new Uint32Array(g.index.array))}}return r};window.ok=1;
+</script>

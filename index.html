@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Daybreak</title>
+<meta name="claude:search" content="Daybreak is a realistic 3D car racing game for phones. Steer with one thumb, drift and draft to fill the boost, and race five rivals over three laps of a misty country road at sunrise. Photographic sky, long tree shadows, detailed concept car.">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="description" content="Three laps at sunrise. One thumb to steer.">
+<meta name="theme-color" content="#1d2430">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Daybreak">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="icon" type="image/png" href="icons/icon-192.png">
+<style>
+:root{--ink:#fff6e6;--sun:#ffb347;--night:#1d2430;--st:max(env(safe-area-inset-top,0px),10px);--sb:max(env(safe-area-inset-bottom,0px),12px);--sl:max(env(safe-area-inset-left,0px),16px);--sr:max(env(safe-area-inset-right,0px),16px)}
+*{box-sizing:border-box;margin:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;background:var(--night);overflow:hidden;overscroll-behavior:none;color:var(--ink);font:500 16px/1.35 "Avenir Next","Segoe UI",system-ui,sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#view{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
+[hidden]{display:none!important}
+button{font:inherit;color:inherit;border:0;background:none;touch-action:manipulation;cursor:pointer}
+button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
+.num{font-variant-numeric:tabular-nums}
+#hud{position:fixed;inset:var(--st) var(--sr) var(--sb) var(--sl);pointer-events:none;text-shadow:0 1px 3px #0b1018cc,0 0 14px #0b1018aa}
+#hud::before,#hud::after{content:'';position:fixed;left:0;right:0;z-index:-1;height:120px;top:0;background:linear-gradient(#24344a66,#24344a00)}#hud::after{top:auto;bottom:0;transform:scaleY(-1);height:150px}
+#pos{position:absolute;left:0;top:0;font-size:52px;line-height:.95;font-weight:700}#pos small{font-size:20px;font-weight:600;opacity:.85}
+#lap{position:absolute;left:0;top:54px;font-size:16px;line-height:1.35}
+#pause{position:absolute;right:-6px;top:-4px;width:48px;height:48px;pointer-events:auto;display:grid;place-items:center}
+#pause svg{width:22px;height:22px;fill:var(--ink);filter:drop-shadow(0 1px 5px #0009)}
+#speed{position:absolute;left:0;right:0;bottom:0;text-align:center;font-size:46px;line-height:1;font-weight:700}#speed small{display:block;font-size:14px;font-weight:600;opacity:.85}
+.pedal{position:absolute;bottom:0;width:92px;height:92px;border-radius:50%;pointer-events:auto;touch-action:none;font-weight:700;font-size:15px;background:#1d243066;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);text-shadow:none}
+#brake{left:0}#boost{right:0}
+.pedal.down{background:#1d2430b3;transform:scale(.95)}
+#boost svg{position:absolute;inset:0;transform:rotate(-90deg)}#boost circle{fill:none;stroke-width:6}#boost .bg{stroke:#fff6e633}#boost .fg{stroke:var(--sun);stroke-linecap:round;stroke-dasharray:252;stroke-dashoffset:252}
+#boost.full{background:#c96a10cc}
+#msg{position:absolute;left:0;right:0;top:21%;text-align:center;font-weight:700;font-size:27px;opacity:0;transition:opacity .2s}#msg.big{font-size:112px;line-height:1}
+#map{position:absolute;right:0;top:50px;width:78px;height:92px}
+.panel{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:var(--st) var(--sr) calc(var(--sb) + 6px) var(--sl)}
+#menu{justify-content:space-between;background:linear-gradient(#1d243055,#1d243000 26%,#1d243000 52%,#1d2430d0)}
+h1{font-size:clamp(50px,16vw,92px);font-weight:700;line-height:.95;letter-spacing:-.03em;text-shadow:0 2px 24px #0006;padding-top:8px}
+#tag{font-size:18px;text-shadow:0 1px 8px #0009;margin-top:4px}
+.set{width:100%;max-width:440px;margin-inline:auto}
+.row{display:flex;gap:8px;justify-content:center}
+#paints{margin-bottom:14px;gap:4px}#paints button{width:48px;height:48px;display:grid;place-items:center}#paints i{width:34px;height:34px;border-radius:50%;box-shadow:inset 0 2px 5px #fff7,inset 0 -5px 9px #0008}#paints [aria-pressed=true] i{outline:3px solid var(--ink);outline-offset:3px}
+.seg{background:#1d243099;border-radius:16px;padding:4px;gap:0!important;margin-bottom:8px}.seg button{flex:1;height:44px;border-radius:12px;font-weight:600}.seg [aria-pressed=true]{background:var(--ink);color:var(--night)}
+#how{font-size:15px;text-align:center;min-height:42px;margin-bottom:10px;text-shadow:0 1px 6px #000a}
+.go{width:100%;height:60px;border-radius:18px;background:var(--sun);color:#2a1500;font-size:21px;font-weight:700}
+.go+.go{margin-top:8px;background:#fff6e626;color:var(--ink);height:52px;font-size:17px}
+.sheet{background:#1d2430cc}
+#paused .set{margin-block:auto}#paused h2,#end h2{font-size:44px;font-weight:700;letter-spacing:-.02em;margin-bottom:14px}
+.opts{display:grid;gap:8px;margin-bottom:16px}.opts button{height:52px;border-radius:14px;background:#fff6e61a;display:flex;justify-content:space-between;align-items:center;padding:0 16px;font-weight:600}.opts b{color:var(--sun)}
+#end{background:linear-gradient(#1d243000 30%,#1d2430e6 62%)}#rank{list-style:none;padding:0;margin-bottom:14px}#rank li{display:flex;gap:12px;padding:5px 0}#rank li span:nth-child(2){flex:1}#rank .me{color:var(--sun);font-weight:700}#best{margin-bottom:10px}
+#load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:linear-gradient(#33507c,#8b97a0 58%,#e9c48a 80%,#5b4a2c 81%,#2b2618);transition:opacity .9s}#load h1{padding:0}#bar{height:4px;border-radius:2px;background:#fff6e640;margin-top:18px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--ink)}#load p{margin-top:12px;max-width:290px}
+@media (orientation:landscape) and (max-height:560px){#map{top:44px;height:76px}#speed{left:auto;right:108px;text-align:right;bottom:8px;font-size:40px}#hud::after{height:110px}#msg{top:12%}h1{font-size:54px}#menu .set{margin-right:0;max-width:390px}#how{min-height:0}#end{background:linear-gradient(90deg,#1d2430e6 38%,#1d243000 72%)}#end .set{margin-left:0;max-width:380px}#paused h2{font-size:30px}.opts{grid-template-columns:1fr 1fr}#end h2{font-size:32px;margin-bottom:4px}#rank li{padding:1px 0}#paints{margin-bottom:6px}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="view" aria-label="Race view"></canvas>
+<div id="hud" hidden>
+  <div id="pos" class="num"></div><div id="lap" class="num"></div>
+  <button id="pause" aria-label="Pause"><svg viewBox="0 0 22 22"><rect x="4" y="2" width="5" height="18" rx="1.5"/><rect x="13" y="2" width="5" height="18" rx="1.5"/></svg></button>
+  <canvas id="map" width="234" height="276"></canvas>
+  <div id="msg" aria-live="polite"></div>
+  <button id="brake" class="pedal">Drift</button>
+  <div id="speed" class="num"></div>
+  <button id="boost" class="pedal"><svg viewBox="0 0 92 92"><circle class="bg" cx="46" cy="46" r="40"/><circle class="fg" cx="46" cy="46" r="40"/></svg>Boost</button>
+</div>
+<section id="menu" class="panel" hidden>
+  <div><h1>Daybreak</h1><p id="tag">Three laps before breakfast</p></div>
+  <div class="set">
+    <div class="row" id="paints"></div>
+    <div class="row seg" id="modes"></div>
+    <p id="how"></p>
+    <button class="go" id="race">Race</button>
+  </div>
+</section>
+<section id="paused" class="panel sheet" hidden><div class="set">
+  <h2>Paused</h2>
+  <div class="opts"><button id="oCam">Camera <b></b></button><button id="oSnd">Sound <b></b></button><button id="oQ">Graphics <b></b></button><button id="oTilt">Steering <b></b></button></div>
+  <button class="go" id="resume">Keep racing</button><button class="go" id="quit">Back to start</button>
+</div></section>
+<section id="end" class="panel" hidden><div class="set">
+  <h2 id="res"></h2><ol id="rank" class="num"></ol><p id="best" class="num"></p>
+  <button class="go" id="again">Race again</button><button class="go" id="home">Change car</button>
+</div></section>
+<div id="load"><h1>Daybreak</h1><div id="bar"><i></i></div><p id="lmsg">Warming up the engine</p></div>
+<script type="importmap">{"imports":{"three":"./lib/three.module.min.js"}}</script>
+<script type="module" src="./src/main.js"></script>
+</body>
+</html>
