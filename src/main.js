@@ -156,7 +156,7 @@ function hud() {
 }
 function screenOf(n) { for (const i of ['menu', 'paused', 'end']) $(i).hidden = i !== n; $('hud').hidden = !(state == 'race' || state == 'count'); }
 function toMenu() { state = 'menu'; grid(); me.lap = 0; orbit = 0; cars.paint(paintI); snd.quiet = true; screenOf('menu'); world.update(cam, true); }
-function startRace() { snd.start(); snd.quiet = false; A = MODES[mode][2]; grid(); cars.paint(paintI); me.lap = 0; state = 'count'; count = 3.6; camInit = true; cam0 = 1; screenOf(null); lastN = 9; for (const q of puffs) q.l = 0; if (tiltOn) tilt0 = null; wake(); }
+function startRace() { snd.start(); snd.quiet = false; A = MODES[mode][2]; grid(); cars.paint(paintI); me.lap = 0; state = 'count'; count = 3.6; camInit = true; cam0 = 1; screenOf(null); lastN = 9; for (const q of puffs) q.l = 0; if (tiltOn) tilt0 = null; wake(); if (window.Arcade?.claim()) me.boost = 1; }
 let lastN = 9, cam0 = 0, prev;
 function pause() { if (state != 'race' && state != 'count') return; prev = state; state = 'pause'; snd.quiet = true; snd.update(0, 0, 0, 0, .1, 0); opts(); screenOf('paused'); }
 function resume() { if (state != 'pause') return; state = prev; snd.quiet = false; snd.start(); screenOf(null); lastT = performance.now(); if (tiltOn) tilt0 = null; wake(); }
@@ -176,6 +176,14 @@ $('pause').onclick = pause; $('resume').onclick = resume; $('quit').onclick = $(
 PAINTS.forEach(([n, c], i) => { const b = document.createElement('button'); b.setAttribute('aria-label', n + ' paint'); b.innerHTML = `<i style="background:#${c.toString(16).padStart(6, '0')}"></i>`; b.onclick = () => { paintI = i; save.set('paint', i); cars.paint(i); riv.forEach((r, j) => cars.rivalPaint(j, r.paint = (i + 1 + j) % PAINTS.length)); picks(); }; $('paints').append(b); });
 MODES.forEach(([n], i) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { mode = i; save.set('mode', i); picks(); }; $('modes').append(b); });
 function picks() { [...$('paints').children].forEach((b, i) => b.setAttribute('aria-pressed', i == paintI)); [...$('modes').children].forEach((b, i) => b.setAttribute('aria-pressed', i == mode)); $('how').textContent = MODES[mode][1]; }
+// ---------------------------------------------------------------- game shelf, math bonus, screen breaks (arcade.js)
+document.querySelectorAll('[data-arcade]').forEach(b => b.onclick = () => window.Arcade?.[b.dataset.arcade]());
+const shelf = () => window.Arcade?.init({
+  id: 'day', bonus: 'a full tank of boost', muted: () => !snd.on,
+  safe: () => state == 'menu' || state == 'pause' || (state == 'done' && !$('end').hidden),
+  pause() { const was = state; pause(); return state != was; }, resume,
+  reward() { if (!['race', 'count', 'pause'].includes(state)) return false; me.boost = 1; }
+});
 // ---------------------------------------------------------------- one step of the game
 function tick(dt) {
   U.time.value += dt; if (state == 'pause') return;
@@ -207,7 +215,7 @@ function loop(t) {
     if (trial) { if (ms > trial.ms * .93) { scale = trial.scale; held = true; resize(); } trial = null; slow = 0; } // no faster with fewer pixels (a 30 fps battery cap, say): put the detail back
     else if (!held && ms > 20.5 && scale > .5) { if (++slow > 1) { trial = { ms, scale }; scale = Math.max(.5, scale * (ms > 30 ? .74 : .86)); resize(); } } else slow = 0; } } // steady pace beats extra pixels
 }
-try { resize(); await load(); picks(); opts(); resize(); toMenu(); tick(.016); await renderer.compileAsync?.(scene, cam); post.render(scene, cam); $('bar').firstChild.style.width = '100%'; $('load').style.opacity = 0; setTimeout(() => $('load').hidden = true, 900); if (!TEST) requestAnimationFrame(t => { lastT = t; loop(t); }); }
+try { resize(); await load(); picks(); opts(); resize(); toMenu(); shelf(); tick(.016); await renderer.compileAsync?.(scene, cam); post.render(scene, cam); $('bar').firstChild.style.width = '100%'; $('load').style.opacity = 0; setTimeout(() => $('load').hidden = true, 900); if (!TEST) requestAnimationFrame(t => { lastT = t; loop(t); }); }
 catch (e) { console.error(e); fail('Something didn\'t load. Check your connection and reopen the game.'); }
 if (TEST) window.day = { tick, draw: () => { renderer.info.reset(); post.render(scene, cam); return { ...renderer.info.render }; }, startRace, setBot: f => bot = f, get: () => ({ state, me, riv, raceT, place: me && place() }), setMode: i => mode = i, go(s, n = 60) { const f = s - me.s; for (const c of [me, ...riv]) c.s += f; me.v = Math.max(me.v, 50); camInit = true; for (let i = 0; i < n; i++) tick(.016); }, cam: i => { camMode = i; camInit = true; }, camera: cam, post, world, scene, THREE, Tr, snd, sun };
 if ('serviceWorker' in navigator && location.protocol == 'https:' && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { });
