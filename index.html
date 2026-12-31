@@ -35,6 +35,7 @@ button:focus-visible{outline:3px solid var(--sun);outline-offset:3px}
 .pedal.down{background:#1d2430b3;transform:scale(.95)}
 #boost svg{position:absolute;inset:0;transform:rotate(-90deg)}#boost circle{fill:none;stroke-width:6}#boost .bg{stroke:#fff6e633}#boost .fg{stroke:var(--sun);stroke-linecap:round;stroke-dasharray:252;stroke-dashoffset:252}
 #boost.full{background:#c96a10cc}
+#pit{position:absolute;left:50%;bottom:112px;transform:translateX(-50%);height:52px;padding:0 24px;border-radius:26px;background:var(--sun);color:#2a1500;font-weight:700;font-size:18px;pointer-events:auto;text-shadow:none;white-space:nowrap}
 #msg{position:absolute;left:0;right:0;top:21%;text-align:center;font-weight:700;font-size:27px;opacity:0;transition:opacity .2s}#msg.big{font-size:112px;line-height:1}
 #map{position:absolute;right:0;top:50px;width:78px;height:92px}
 .panel{position:fixed;inset:0;display:flex;flex-direction:column;justify-content:flex-end;padding:var(--st) var(--sr) calc(var(--sb) + 6px) var(--sl)}
@@ -54,7 +55,7 @@ h1{font-size:clamp(50px,16vw,92px);font-weight:700;line-height:.95;letter-spacin
 .opts{display:grid;gap:8px;margin-bottom:16px}.opts button{height:52px;border-radius:14px;background:#fff6e61a;display:flex;justify-content:space-between;align-items:center;padding:0 16px;font-weight:600}.opts b{color:var(--sun)}
 #end{background:linear-gradient(#1d243000 30%,#1d2430e6 62%)}#rank{list-style:none;padding:0;margin-bottom:14px}#rank li{display:flex;gap:12px;padding:5px 0}#rank li span:nth-child(2){flex:1}#rank .me{color:var(--sun);font-weight:700}#best{margin-bottom:10px}
 #load{position:fixed;inset:0;display:grid;place-content:center;text-align:center;background:linear-gradient(#33507c,#8b97a0 58%,#e9c48a 80%,#5b4a2c 81%,#2b2618);transition:opacity .9s}#load h1{padding:0}#bar{height:4px;border-radius:2px;background:#fff6e640;margin-top:18px;overflow:hidden}#bar i{display:block;height:100%;width:0;background:var(--ink)}#load p{margin-top:12px;max-width:290px}
-@media (orientation:landscape) and (max-height:560px){#map{top:44px;height:76px}#speed{left:auto;right:108px;text-align:right;bottom:8px;font-size:40px}#hud::after{height:110px}#msg{top:12%}h1{font-size:54px}#menu .set{margin-right:0;max-width:390px}#how{min-height:0}#end{background:linear-gradient(90deg,#1d2430e6 38%,#1d243000 72%)}#end .set{margin-left:0;max-width:380px}#paused h2{font-size:30px}.opts{grid-template-columns:1fr 1fr}#end h2{font-size:32px;margin-bottom:4px}#rank li{padding:1px 0}#paints{margin-bottom:6px}}
+@media (orientation:landscape) and (max-height:560px){#map{top:44px;height:76px}#pit{bottom:14px}#speed{left:auto;right:108px;text-align:right;bottom:8px;font-size:40px}#hud::after{height:110px}#msg{top:12%}h1{font-size:54px}#menu .set{margin-right:0;max-width:390px}#how{min-height:0}#end{background:linear-gradient(90deg,#1d2430e6 38%,#1d243000 72%)}#end .set{margin-left:0;max-width:380px}#paused h2{font-size:30px}.opts{grid-template-columns:1fr 1fr}#end h2{font-size:32px;margin-bottom:4px}#rank li{padding:1px 0}#paints{margin-bottom:6px}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -65,6 +66,7 @@ h1{font-size:clamp(50px,16vw,92px);font-weight:700;line-height:.95;letter-spacin
   <button id="pause" aria-label="Pause"><svg viewBox="0 0 22 22"><rect x="4" y="2" width="5" height="18" rx="1.5"/><rect x="13" y="2" width="5" height="18" rx="1.5"/></svg></button>
   <canvas id="map" width="234" height="276"></canvas>
   <div id="msg" aria-live="polite"></div>
+  <button id="pit" hidden>Pit stop: super boost</button>
   <button id="brake" class="pedal">Drift</button>
   <div id="speed" class="num"></div>
   <button id="boost" class="pedal"><svg viewBox="0 0 92 92"><circle class="bg" cx="46" cy="46" r="40"/><circle class="fg" cx="46" cy="46" r="40"/></svg>Boost</button>

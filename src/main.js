@@ -67,7 +67,7 @@ function drive(dt) {
   const inp = readInput(), k = Tr.curve(me.s), v = me.v, onGrass = Math.abs(me.d) > HW + .5, driving = state == 'race';
   me.steer = damp(me.steer, inp.x, Math.abs(inp.x) > Math.abs(me.steer) ? 9 : 12, dt);
   // boost
-  const wantB = driving && inp.boost && me.boost > .02 && (me.boosting || me.boost > .12); if (wantB && !me.boosting) { snd.note(180, .4, .12, 0, 'sawtooth'); buzz(18); } me.boosting = wantB ? 1 : 0; if (wantB) me.boost = Math.max(0, me.boost - dt * .30 * (1 - up.tank * .06));
+  const wantB = driving && inp.boost && me.boost > .02 && (me.boosting || me.boost > .12); if (wantB && !me.boosting) { snd.note(180, .4, .12, 0, 'sawtooth'); buzz(18); } me.boosting = wantB ? 1 : 0; me.free = Math.max(0, (me.free || 0) - (wantB ? dt : 0)); if (wantB && !me.free) me.boost = Math.max(0, me.boost - dt * .30 * (1 - up.tank * .06));
   // speed
   const top = A.top * (1 + up.engine * .008) * (me.boosting ? 1.24 : 1) * (1 + .05 * me.draft), grip = A.grip * (1 + up.tires * .02), lim = ahead(me.s, v, grip * 1.08), auto = clamp((v - lim) / 5) * A.auto;
   let a = driving ? 15.5 * (1 - (v / top) ** 2.2) * (me.boosting ? 1.9 : 1) : -4; if (v > top) a = -(v - top) * 1.1; a -= auto * 24; if (inp.brake && driving) a = me.drift > .2 ? -6.5 : -23; a -= g9 * Tr.slope(me.s) * .5; if (onGrass) a -= clamp((Math.abs(me.d) - HW) / 2) * Math.max(0, v - 27) * .75;
@@ -179,6 +179,15 @@ MODES.forEach(([n], i) => { const b = document.createElement('button'); b.textCo
 function picks() { [...$('paints').children].forEach((b, i) => b.setAttribute('aria-pressed', i == paintI)); [...$('modes').children].forEach((b, i) => b.setAttribute('aria-pressed', i == mode)); $('how').textContent = MODES[mode][1]; }
 // ---------------------------------------------------------------- game shelf, math bonus, screen breaks (arcade.js)
 document.querySelectorAll('[data-arcade]').forEach(b => b.onclick = () => window.Arcade?.[b.dataset.arcade]());
+// Pit stop: offered for a few seconds after each lap. The race waits while the question is up.
+function pitAsks() {
+  const p = place(), q = [], tank = Math.floor(me.boost * 10), [t1, t2] = me.laps.slice(-2).map(Math.round);
+  if (p < RIV + 1) q.push({ a: RIV + 1, b: p, ask: `There are ${RIV + 1} cars and you're in place ${p}. How many cars are behind you?` });
+  if (tank > 0 && tank < 10) q.push({ a: 10, b: tank, ask: `Your boost tank holds 10. It has ${tank} in it. How much more will fill it?` });
+  if (t2 && t1 !== t2 && Math.max(t1, t2) < 100) q.push({ a: Math.max(t1, t2), b: Math.min(t1, t2), ask: `Your last two laps took ${t1} and ${t2} seconds. How many seconds apart are they?` });
+  return q.sort(() => Math.random() - .5);
+}
+$('pit').onclick = () => { if (state != 'race' || !me.pit) return; me.pit = 0; Arcade.power({ title: 'Pit stop', asks: pitAsks() }, won => { if (!won) return; me.boost = 1; me.free = won * 2.5; say('Super boost ready', 0, 2); }); };
 const upgraded = () => { for (const k in up) up[k] = window.Arcade?.level(k) || 0; };
 const shelf = () => window.Arcade?.init({
   id: 'day', bonus: 'a full tank of boost', muted: () => !snd.on,
@@ -195,9 +204,9 @@ const shelf = () => window.Arcade?.init({
 function tick(dt) {
   U.time.value += dt; if (state == 'pause') return;
   if (state == 'count') { count -= dt; const n = Math.ceil(count - .6); if (n !== lastN && n > 0 && n < 4) { say(n, 1, .8); snd.note(440, .18, .2); lastN = n; } if (count <= .6) { state = 'race'; say('Go', 1, .8); snd.note(880, .5, .22); buzz(40); } }
-  if (state == 'race') raceT += dt;
+  if (state == 'race') { raceT += dt; me.pit = Math.max(0, (me.pit || 0) - dt); } $('pit').hidden = !(state == 'race' && me.pit > 0 && window.Arcade);
   if (state == 'race' || state == 'done') { const sub = Math.ceil(dt / .018), h = dt / sub; for (let q = 0; q < sub; q++) { if (state == 'race') drive(h); else auto(me, h, 0); riv.forEach((r, i) => auto(r, h, i)); for (const c of [me, ...riv]) c.dist = c.s; collide(); } 
-    const l = Math.floor(me.s / LEN) + 1; if (state == 'race' && l > me.lap) { if (me.lap > 0) { const t = raceT - me.lapT; me.laps.push(t); if (l <= LAPS) say(l == LAPS ? 'Final lap' : `Lap ${fmt(t)}`, 0, 2); snd.note(740, .2, .12); } me.lapT = raceT; me.lap = l; if (l > LAPS) finish(); }
+    const l = Math.floor(me.s / LEN) + 1; if (state == 'race' && l > me.lap) { if (me.lap > 0) { const t = raceT - me.lapT; me.laps.push(t); if (l <= LAPS) say(l == LAPS ? 'Final lap' : `Lap ${fmt(t)}`, 0, 2); snd.note(740, .2, .12); } me.lapT = raceT; me.lap = l; if (l > LAPS) finish(); else if (l > 1) me.pit = 9; }
     for (const r of riv) if (!r.fin && r.s >= LAPS * LEN) r.fin = raceT; }
   else for (const c of [me, ...riv]) c.dist = c.s;
   Tr.pose(me.s, me.d, P0); show(dt); camera(dt); light(); effects(dt); world.update(cam, camInit || cam0); cam0 = 0; U.focus.value.set(me.x, me.y, me.z);
