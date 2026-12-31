@@ -53,6 +53,7 @@ function puff(x, y, z, vx, vy, vz, s, k, m) { const q = puffs[pi = (pi + 1) % DN
 function stepDust(dt) { const a = dust.geometry.attributes.a, b = dust.geometry.attributes.b; puffs.forEach((q, i) => { if (q.l > 0) { q.l -= dt * (q.m > 1 ? .28 : 1.15); q.x += q.vx * dt; q.y += q.vy * dt; q.z += q.vz * dt; if (q.m <= 1) { q.vx *= 1 - 1.6 * dt; q.vz *= 1 - 1.6 * dt; q.s += dt * 2.1; q.y = Math.max(q.y, q.y0 + q.s * .92); } else q.r += dt * 4; } a.setXYZW(i, q.x, q.y, q.z, q.l > 0 ? q.s : 0); b.setXYZ(i, Math.max(0, q.l) * q.k, q.r || 0, q.m); }); a.needsUpdate = b.needsUpdate = true; }
 // ---------------------------------------------------------------- race state
 const NAMES = ['Juno', 'Mateo', 'Wren', 'Sable', 'Otis'];
+const up = { engine: 0, tires: 0, tank: 0 }; // upgrades earned by learning
 let state = 'load', me, riv = [], raceT = 0, count = 0, results = [], A = MODES[0][2];
 const mkCar = (s, d) => ({ s, d, v: 0, psi: 0, yaw: 0, lap: 0, spin: 0, steer: 0, dist: s, roll: 0, pitch: 0, bounce: 0, acc: 0, fin: 0, x: 0, y: 0, z: 0 });
 function grid() {
@@ -66,15 +67,15 @@ function drive(dt) {
   const inp = readInput(), k = Tr.curve(me.s), v = me.v, onGrass = Math.abs(me.d) > HW + .5, driving = state == 'race';
   me.steer = damp(me.steer, inp.x, Math.abs(inp.x) > Math.abs(me.steer) ? 9 : 12, dt);
   // boost
-  const wantB = driving && inp.boost && me.boost > .02 && (me.boosting || me.boost > .12); if (wantB && !me.boosting) { snd.note(180, .4, .12, 0, 'sawtooth'); buzz(18); } me.boosting = wantB ? 1 : 0; if (wantB) me.boost = Math.max(0, me.boost - dt * .30);
+  const wantB = driving && inp.boost && me.boost > .02 && (me.boosting || me.boost > .12); if (wantB && !me.boosting) { snd.note(180, .4, .12, 0, 'sawtooth'); buzz(18); } me.boosting = wantB ? 1 : 0; if (wantB) me.boost = Math.max(0, me.boost - dt * .30 * (1 - up.tank * .06));
   // speed
-  const top = A.top * (me.boosting ? 1.24 : 1) * (1 + .05 * me.draft), lim = ahead(me.s, v, A.grip * 1.08), auto = clamp((v - lim) / 5) * A.auto;
+  const top = A.top * (1 + up.engine * .008) * (me.boosting ? 1.24 : 1) * (1 + .05 * me.draft), grip = A.grip * (1 + up.tires * .02), lim = ahead(me.s, v, grip * 1.08), auto = clamp((v - lim) / 5) * A.auto;
   let a = driving ? 15.5 * (1 - (v / top) ** 2.2) * (me.boosting ? 1.9 : 1) : -4; if (v > top) a = -(v - top) * 1.1; a -= auto * 24; if (inp.brake && driving) a = me.drift > .2 ? -6.5 : -23; a -= g9 * Tr.slope(me.s) * .5; if (onGrass) a -= clamp((Math.abs(me.d) - HW) / 2) * Math.max(0, v - 27) * .75;
   if (!driving && state != 'done') a = 0; me.v = clamp(v + a * dt, 0, 110); me.acc = damp(me.acc, a, 7, dt); me.braking = (inp.brake || auto > .25) && driving;
   // drift: hold the pedal while steering
   const dw = inp.brake && Math.abs(me.steer) > .25 && v > 22 && driving ? Math.sign(me.steer) : 0; const wasD = Math.abs(me.drift); me.drift = damp(me.drift, dw * .52, dw ? 3.2 : 4.5, dt); if (dw) { me.boost = Math.min(1, me.boost + dt * .26); me.dT = (me.dT || 0) + dt; } else { if (me.dT > .9) { say('Nice drift'); snd.note(660, .2, .12); snd.note(880, .3, .12, .09); } me.dT = 0; }
   // sideways motion: the road carries the car round, thumb moves it across, speed pushes it out
-  const over = clamp(v / cornerV(k, A.grip) - .80, 0, .7), lat = me.steer * Math.min(3 + v * .20, 13.5) * (1 + Math.abs(me.drift) * .5) * (onGrass ? .75 : 1) * smooth(0, 8, v);
+  const over = clamp(v / cornerV(k, grip) - .80, 0, .7), lat = me.steer * Math.min(3 + v * .20, 13.5) * (1 + Math.abs(me.drift) * .5) * (onGrass ? .75 : 1) * smooth(0, 8, v);
   let push = -k * v * v * (1 - A.hold) * .17 - Math.sign(k) * over * 9;
   me.vd = damp(me.vd || 0, lat, 7.5, dt); me.d += (me.vd + push) * dt; me.slip = damp(me.slip, clamp(over * 2.2 + Math.abs(me.drift) * 1.6 + (inp.brake && v > 15 ? .4 : 0)), 9, dt);
   if (Math.abs(inp.x) < .05 && A.hold > .9) me.d = damp(me.d, clamp(me.d, -HW + 1.5, HW - 1.5), 1.6, dt); // Easy keeps wandering cars on the road
@@ -172,17 +173,23 @@ function finish() {
 function opts() { const s = (i, t) => $(i).lastElementChild.textContent = t; s('oCam', ['Chase', 'Close', 'Bumper'][camMode]); s('oSnd', snd.on ? 'On' : 'Off'); s('oQ', ['Smooth', 'High', 'Ultra'][quality]); s('oTilt', tiltOn ? 'Tilt' : 'Drag'); }
 $('oCam').onclick = () => { camMode = (camMode + 1) % 3; save.set('cam', camMode); camInit = true; opts(); }; $('oSnd').onclick = () => { snd.toggle(!snd.on); save.set('snd', snd.on); opts(); }; $('oQ').onclick = () => { quality = (quality + 1) % 3; save.set('q', quality); scale = 1; held = false; resize(); opts(); }; $('oTilt').onclick = () => setTilt(!tiltOn);
 if (!('DeviceOrientationEvent' in window) || !('ontouchstart' in window)) $('oTilt').hidden = true;
-$('pause').onclick = pause; $('resume').onclick = resume; $('quit').onclick = $('home').onclick = toMenu; $('race').onclick = $('again').onclick = startRace;
+$('pause').onclick = pause; $('resume').onclick = resume; $('quit').onclick = $('home').onclick = toMenu; $('race').onclick = $('again').onclick = () => { snd.start(); const go = won => { startRace(); if (won) me.boost = Math.max(me.boost, won > 1 ? 1 : .7); }; window.Arcade ? Arcade.moment('Fuel up for the race', go) : go(0); };
 PAINTS.forEach(([n, c], i) => { const b = document.createElement('button'); b.setAttribute('aria-label', n + ' paint'); b.innerHTML = `<i style="background:#${c.toString(16).padStart(6, '0')}"></i>`; b.onclick = () => { paintI = i; save.set('paint', i); cars.paint(i); riv.forEach((r, j) => cars.rivalPaint(j, r.paint = (i + 1 + j) % PAINTS.length)); picks(); }; $('paints').append(b); });
 MODES.forEach(([n], i) => { const b = document.createElement('button'); b.textContent = n; b.onclick = () => { mode = i; save.set('mode', i); picks(); }; $('modes').append(b); });
 function picks() { [...$('paints').children].forEach((b, i) => b.setAttribute('aria-pressed', i == paintI)); [...$('modes').children].forEach((b, i) => b.setAttribute('aria-pressed', i == mode)); $('how').textContent = MODES[mode][1]; }
 // ---------------------------------------------------------------- game shelf, math bonus, screen breaks (arcade.js)
 document.querySelectorAll('[data-arcade]').forEach(b => b.onclick = () => window.Arcade?.[b.dataset.arcade]());
+const upgraded = () => { for (const k in up) up[k] = window.Arcade?.level(k) || 0; };
 const shelf = () => window.Arcade?.init({
   id: 'day', bonus: 'a full tank of boost', muted: () => !snd.on,
   safe: () => state == 'menu' || state == 'pause' || (state == 'done' && !$('end').hidden),
   pause() { const was = state; pause(); return state != was; }, resume,
-  reward() { if (!['race', 'count', 'pause'].includes(state)) return false; me.boost = 1; }
+  reward() { if (!['race', 'count', 'pause'].includes(state)) return false; me.boost = 1; },
+  upgraded,
+  upgrades: [
+    { id: 'engine', name: 'Engine', line: 'A higher top speed' },
+    { id: 'tires', name: 'Tires', line: 'More grip in the bends' },
+    { id: 'tank', name: 'Boost tank', line: 'Boost lasts longer' }]
 });
 // ---------------------------------------------------------------- one step of the game
 function tick(dt) {
@@ -215,7 +222,7 @@ function loop(t) {
     if (trial) { if (ms > trial.ms * .93) { scale = trial.scale; held = true; resize(); } trial = null; slow = 0; } // no faster with fewer pixels (a 30 fps battery cap, say): put the detail back
     else if (!held && ms > 20.5 && scale > .5) { if (++slow > 1) { trial = { ms, scale }; scale = Math.max(.5, scale * (ms > 30 ? .74 : .86)); resize(); } } else slow = 0; } } // steady pace beats extra pixels
 }
-try { resize(); await load(); picks(); opts(); resize(); toMenu(); shelf(); tick(.016); await renderer.compileAsync?.(scene, cam); post.render(scene, cam); $('bar').firstChild.style.width = '100%'; $('load').style.opacity = 0; setTimeout(() => $('load').hidden = true, 900); if (!TEST) requestAnimationFrame(t => { lastT = t; loop(t); }); }
+try { resize(); await load(); picks(); opts(); resize(); toMenu(); shelf(); upgraded(); tick(.016); await renderer.compileAsync?.(scene, cam); post.render(scene, cam); $('bar').firstChild.style.width = '100%'; $('load').style.opacity = 0; setTimeout(() => $('load').hidden = true, 900); if (!TEST) requestAnimationFrame(t => { lastT = t; loop(t); }); }
 catch (e) { console.error(e); fail('Something didn\'t load. Check your connection and reopen the game.'); }
 if (TEST) window.day = { tick, draw: () => { renderer.info.reset(); post.render(scene, cam); return { ...renderer.info.render }; }, startRace, setBot: f => bot = f, get: () => ({ state, me, riv, raceT, place: me && place() }), setMode: i => mode = i, go(s, n = 60) { const f = s - me.s; for (const c of [me, ...riv]) c.s += f; me.v = Math.max(me.v, 50); camInit = true; for (let i = 0; i < n; i++) tick(.016); }, cam: i => { camMode = i; camInit = true; }, camera: cam, post, world, scene, THREE, Tr, snd, sun };
 if ('serviceWorker' in navigator && location.protocol == 'https:' && !/claude/.test(location.hostname)) navigator.serviceWorker.register('sw.js').catch(() => { });
